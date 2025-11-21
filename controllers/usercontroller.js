@@ -200,3 +200,22 @@ export async function loginUser(req, res) {
   }
 }
 
+export const deleteUser = async (req, res) => {
+  try {
+    const { user_id } = req.params;
+    const [result] = await pool.query(
+      "DELETE FROM users WHERE user_id = ?",
+      [user_id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    return res.json({ message: "User deleted successfully" });
+  } catch (err) {
+    console.error("Delete user error:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+

@@ -1,5 +1,5 @@
 import express from "express"
-import { createUser, getAllUsers, getUser, loginUser, updateUser } from "../controllers/usercontroller.js";
+import { createUser, deleteUser, getAllUsers, getUser, loginUser, updateUser } from "../controllers/usercontroller.js";
 
 
 
@@ -10,6 +10,7 @@ userRouter.post("/loginuser",loginUser);
 userRouter.get("/:user_id",getUser);
 userRouter.put("/updateuser/:user_id",updateUser);
 userRouter.get("/",getAllUsers);
+userRouter.delete("/:user_id", deleteUser);
 
 
 

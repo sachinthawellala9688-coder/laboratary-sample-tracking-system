@@ -1,6 +1,41 @@
 import pool from "../config/dbconnection.js";
 
-// GET all samples (with basic joins)
+// export async function getAllSamples(req, res) {
+//   try {
+//     const [rows] = await pool.query(
+//       `SELECT 
+//          s.sample_id,
+//          s.sample_code,
+//          s.status,
+//          s.dimensions,
+//          s.colour,
+//          s.weight,
+//          s.water_absorption,
+//          s.breaking_strength,
+//          s.test_results,
+//          s.storage_location,
+//          s.note,              -- 🔹 note
+//          s.created_at,
+//          s.sample_type_id,
+//          s.created_by,
+//          st.name AS sample_type_name,
+//          s.production_id,
+//          pl.line_code,
+//          pl.line_name,
+//          pl.line_type
+//        FROM samples s
+//        LEFT JOIN sample_types st ON s.sample_type_id = st.sample_type_id
+//        LEFT JOIN production_lines pl ON s.production_id = pl.production_id
+//        ORDER BY s.sample_id ASC`
+//     );
+
+//     return res.json({ samples: rows });
+//   } catch (err) {
+//     console.error("Get all samples error:", err);
+//     return res.status(500).json({ error: "Internal server error" });
+//   }
+// }
+
 export async function getAllSamples(req, res) {
   try {
     const [rows] = await pool.query(
@@ -15,16 +50,29 @@ export async function getAllSamples(req, res) {
          s.breaking_strength,
          s.test_results,
          s.storage_location,
+         s.note,
          s.created_at,
          s.sample_type_id,
+         s.created_by,
+
          st.name AS sample_type_name,
+
          s.production_id,
          pl.line_code,
          pl.line_name,
-         pl.line_type
+         pl.line_type,
+
+         -- 🔥 ADDED FIELDS (Only this part)
+         u.first_name AS created_by_first_name,
+         u.last_name  AS created_by_last_name
+
        FROM samples s
        LEFT JOIN sample_types st ON s.sample_type_id = st.sample_type_id
        LEFT JOIN production_lines pl ON s.production_id = pl.production_id
+
+       -- 🔥 ADDED JOIN (Only this line)
+       LEFT JOIN users u ON s.created_by = u.user_id
+
        ORDER BY s.sample_id ASC`
     );
 
@@ -34,6 +82,7 @@ export async function getAllSamples(req, res) {
     return res.status(500).json({ error: "Internal server error" });
   }
 }
+
 
 // GET single sample by id
 export async function getSampleById(req, res) {
@@ -55,6 +104,7 @@ export async function getSampleById(req, res) {
          s.breaking_strength,
          s.test_results,
          s.storage_location,
+         s.note,          -- 🔹 note
          s.created_at
        FROM samples s
        WHERE s.sample_id = ?`,
@@ -88,6 +138,7 @@ export async function createSample(req, res) {
       breaking_strength,
       test_results,
       storage_location,
+      note,          // 🔹 from body
     } = req.body;
 
     if (!sample_code || !sample_type_id || !production_id) {
@@ -100,8 +151,8 @@ export async function createSample(req, res) {
       `INSERT INTO samples
        (sample_code, sample_type_id, production_id, created_by,
         status, dimensions, colour, weight, water_absorption,
-        breaking_strength, test_results, storage_location)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        breaking_strength, test_results, storage_location, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         sample_code,
         sample_type_id,
@@ -115,6 +166,7 @@ export async function createSample(req, res) {
         breaking_strength ?? null,
         test_results || null,
         storage_location || null,
+        note || null,      // 🔹 insert note
       ]
     );
 
@@ -144,6 +196,7 @@ export async function updateSample(req, res) {
       breaking_strength,
       test_results,
       storage_location,
+      note,          // 🔹 from body
     } = req.body;
 
     const [existing] = await pool.query(
@@ -169,6 +222,7 @@ export async function updateSample(req, res) {
     if (breaking_strength !== undefined) { fields.push("breaking_strength = ?"); values.push(breaking_strength); }
     if (test_results !== undefined)      { fields.push("test_results = ?");      values.push(test_results); }
     if (storage_location !== undefined)  { fields.push("storage_location = ?");  values.push(storage_location); }
+    if (note !== undefined)              { fields.push("note = ?");              values.push(note); } // 🔹 update note
 
     if (fields.length === 0) {
       return res.status(400).json({ error: "No fields to update" });
@@ -203,6 +257,45 @@ export async function deleteSample(req, res) {
     return res.json({ message: "Sample deleted successfully" });
   } catch (err) {
     console.error("Delete sample error:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+}
+
+
+// GET single sample by sample_code
+export async function getSampleByCode(req, res) {
+  try {
+    const { code } = req.params;
+
+    const [rows] = await pool.query(
+      `SELECT 
+         s.sample_id,
+         s.sample_code,
+         s.sample_type_id,
+         s.production_id,
+         s.created_by,
+         s.status,
+         s.dimensions,
+         s.colour,
+         s.weight,
+         s.water_absorption,
+         s.breaking_strength,
+         s.test_results,
+         s.storage_location,
+         s.note,
+         s.created_at
+       FROM samples s
+       WHERE s.sample_code = ?`,
+      [code]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ error: "Sample not found" });
+    }
+
+    return res.json(rows[0]);
+  } catch (err) {
+    console.error("Get sample by code error:", err);
     return res.status(500).json({ error: "Internal server error" });
   }
 }
